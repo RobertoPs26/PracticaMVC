@@ -1,11 +1,125 @@
 <!DOCTYPE html>
-<html>
-  <head>
-    <title><%= title %></title>
-    <link rel='stylesheet' href='/stylesheets/style.css' />
-  </head>
-  <body>
-    <h1><%= title %></h1>
-    <p>Welcome to <%= title %></p>
-  </body>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Practica</title>
+  <link rel="stylesheet" href="/stylesheets/style.css">
+</head>
+<body>
+  <div class="box">
+    <div>
+      <h2>Datos</h2>
+      <form id="form">
+        <input id="no_empleado" placeholder="No. empleado" readonly>
+        <input id="nombre" placeholder="Nombre" required>
+        <input id="edad" type="number" placeholder="Edad" required>
+        <input id="habilidades" placeholder="Habilidades" required>
+        <button class="azul" type="button" id="btn-nuevo">Nuevo</button>
+        <button class="azul" type="submit" id="btn-guardar">Guardar</button>
+      </form>
+    </div>
+
+    <div style="flex:1">
+      <h2>Usuarios</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>No.</th>
+            <th>Nombre</th>
+            <th>Edad</th>
+            <th>Habilidades</th>
+            <th colspan="2">Opciones</th>
+          </tr>
+        </thead>
+        <tbody id="tabla"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let editId = null;
+
+    function formatearNoEmpleado(id, anio = new Date().getFullYear()) {
+      if (!id) return '';
+      const yy = String(anio).slice(-2);
+      const folio = String(id).padStart(4, '0');
+      return `${yy}${folio}`;
+    }
+
+    async function cargar() {
+      const res = await fetch('/users');
+      const users = await res.json();
+      tabla.innerHTML = users.map((d, i) => {
+        const payload = encodeURIComponent(JSON.stringify(d));
+        return `
+          <tr>
+            <td>${i + 1}</td>
+            <td>${d.nombre}</td>
+            <td>${d.edad}</td>
+            <td>${d.habilidades}</td>
+            <td><button class="azul" onclick="editar('${payload}')">Editar</button></td>
+            <td><button class="rojo" onclick="borrar(${d.id})">Eliminar</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const esEdicion = Boolean(editId);
+
+      const body = JSON.stringify({
+        nombre: nombre.value,
+        edad: Number(edad.value),
+        habilidades: habilidades.value
+      });
+
+      const res = await fetch(esEdicion ? `/users/${editId}` : '/users', {
+        method: esEdicion ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body
+      });
+
+      if (!res.ok) return;
+      const guardado = await res.json();
+
+      editId = null;
+      form.reset();
+      document.getElementById('btn-guardar').textContent = 'Guardar';
+      no_empleado.value = !esEdicion && guardado.id ? formatearNoEmpleado(guardado.id) : '';
+
+      cargar();
+    };
+
+    function editar(encoded) {
+      const d = JSON.parse(decodeURIComponent(encoded));
+      editId = d.id;
+      no_empleado.value = formatearNoEmpleado(d.id);
+      nombre.value = d.nombre;
+      edad.value = d.edad;
+      habilidades.value = d.habilidades;
+      document.getElementById('btn-guardar').textContent = 'Actualizar';
+    }
+
+    document.getElementById('btn-nuevo').addEventListener('click', () => {
+      editId = null;
+      form.reset();
+      no_empleado.value = '';
+      document.getElementById('btn-guardar').textContent = 'Guardar';
+    });
+
+    async function borrar(id) {
+      await fetch(`/users/${id}`, { method: 'DELETE' });
+      if (editId === id) {
+        editId = null;
+        form.reset();
+        no_empleado.value = '';
+        document.getElementById('btn-guardar').textContent = 'Guardar';
+      }
+      cargar();
+    }
+
+    cargar();
+  </script>
+</body>
 </html>
